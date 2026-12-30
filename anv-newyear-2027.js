@@ -125,7 +125,7 @@
   }
 
   function showMemories() {
-    memories = Array.isArray(window.allPhotos) ? window.allPhotos.filter((p) => p && p.url) : [];
+    memories = (typeof allPhotos !== "undefined" && Array.isArray(allPhotos)) ? allPhotos.filter((p) => p && p.url) : [];
     memoryIndex = 0;
     $("nyContent").innerHTML = '<div class="ny-pill">LITTLE MOMENTS, BIG MEMORIES</div><h2 class="ny-heading">เรื่องราวของเรา ♡</h2><p class="ny-sub">ทุกภาพมีความทรงจำซ่อนอยู่ ขอบคุณที่สร้างช่วงเวลาเหล่านี้ด้วยกันนะ</p><div class="ny-memory"><div class="ny-memory-frame" id="nyMemoryFrame"></div><div class="ny-memory-controls"><button id="nyPrevMemory" type="button" aria-label="รูปก่อนหน้า">‹</button><span id="nyMemoryCount"></span><button id="nyNextMemory" type="button" aria-label="รูปถัดไป">›</button></div></div><button class="ny-primary" id="nyFinish" type="button">ข้อความสุดท้ายของเรา ♡</button>';
     $("nyPrevMemory").addEventListener("click", () => showMemory(-1));
