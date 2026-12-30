@@ -2,10 +2,12 @@
 (function () {
   "use strict";
   const TARGET = new Date("2027-01-01T00:00:00+07:00").getTime();
+  const END = new Date("2027-01-02T00:00:00+07:00").getTime();
   const PREVIEW = new URLSearchParams(window.location.search).get("ny2027-preview") === "1";
   let timer = null, foundStars = new Set(), memories = [], memoryIndex = 0, revealShown = false;
   const $ = (id) => document.getElementById(id);
   const left = () => Math.max(0, TARGET - Date.now());
+  const expired = () => !PREVIEW && Date.now() >= END;
   const unlocked = () => PREVIEW || left() === 0;
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -188,9 +190,17 @@
   }
 
   function init() {
+    if (expired()) return;
     styles(); build(); updateEntry();
     if (unlocked()) window.setTimeout(newYearReveal, 500);
     timer = window.setInterval(() => {
+      if (expired()) {
+        if (timer) window.clearInterval(timer);
+        const entry = $("nyEntry"); if (entry) entry.remove();
+        const experience = $("nyExperience"); if (experience) experience.remove();
+        document.body.style.overflow = "";
+        return;
+      }
       updateEntry();
       if (unlocked() && !revealShown) newYearReveal();
     }, 1000);
