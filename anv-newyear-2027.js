@@ -19,6 +19,7 @@
       ".ny-entry-button{margin-top:10px;border:0;border-radius:999px;padding:10px 17px;background:linear-gradient(135deg,#ee9db8,#c77bc0);color:white;font-weight:700;box-shadow:0 5px 15px #d98eae44}",
       ".ny-entry .ny-countdown{margin:13px auto 8px;gap:6px}.ny-entry .ny-time{padding:9px 3px;border-radius:13px}.ny-entry .ny-time b{font-size:clamp(20px,5vw,27px)}.ny-entry .ny-time span{font-size:9px}.ny-fireworks{font-size:clamp(32px,9vw,58px);letter-spacing:5px;margin:18px 0;animation:nyFloat 1.2s ease-in-out infinite}",
       ".ny-overlay{position:fixed;inset:0;z-index:95;display:none;overflow-y:auto;padding:18px 14px;background:radial-gradient(circle at 15% 10%,#fff 0,#fff7fa 34%,#f5edff 100%);color:#68485b}.ny-overlay.open{display:flex;align-items:center;justify-content:center;animation:nyFade .35s ease}",
+      ".ny-firework-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.9}.ny-shell{z-index:1}",
       ".ny-shell{position:relative;width:min(100%,650px);min-height:min(760px,calc(100dvh - 36px));padding:clamp(22px,5vw,42px);border:1px solid #fff;border-radius:32px;background:#ffffffd1;box-shadow:0 25px 90px #a96d8b26;text-align:center;overflow:hidden}",
       ".ny-shell:before,.ny-shell:after{content:'';position:absolute;width:150px;height:150px;border-radius:50%;background:#f8dce8;opacity:.55;z-index:0}.ny-shell:before{top:-90px;left:-70px}.ny-shell:after{right:-85px;bottom:-95px;background:#e9defd}.ny-content{position:relative;z-index:1}",
       ".ny-close{position:absolute;z-index:2;top:14px;right:14px;width:38px;height:38px;border:0;border-radius:50%;background:#fff0f5;color:#a55d7c;font-size:22px}.ny-pill{display:inline-block;padding:7px 13px;border-radius:999px;background:#fff0f5;color:#b36d8a;font-size:11px;font-weight:700;letter-spacing:.08em}",
@@ -55,7 +56,7 @@
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
       overlay.setAttribute("aria-label", "ANV New Year 2027 Surprise");
-      overlay.innerHTML = '<div class="ny-shell"><button class="ny-close" id="nyClose" type="button" aria-label="ปิด">×</button><div class="ny-content" id="nyContent"></div></div>';
+      overlay.innerHTML = '<canvas class="ny-firework-canvas" id="nyFireworkCanvas" aria-hidden="true"></canvas><div class="ny-shell"><button class="ny-close" id="nyClose" type="button" aria-label="ปิด">×</button><div class="ny-content" id="nyContent"></div></div>';
       document.body.appendChild(overlay);
       $("nyClose").addEventListener("click", close);
       overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
@@ -82,6 +83,7 @@
     memoryIndex = 0;
     $("nyExperience").classList.add("open");
     document.body.style.overflow = "hidden";
+    startFireworks();
     $("nyContent").innerHTML = '<div class="ny-pill">HAPPY NEW YEAR · 2027</div><div class="ny-fireworks" aria-hidden="true">🎆 ✨ 🎇 ✨ 🎆</div><h2 class="ny-heading">สวัสดีปีใหม่นะ ♡</h2><p class="ny-sub">ขอให้ปีนี้เต็มไปด้วยรอยยิ้มและช่วงเวลาดี ๆ ของเรา</p><div class="ny-memory"><div class="ny-memory-frame" id="nyMemoryFrame"></div><div class="ny-memory-controls"><span id="nyMemoryCount"></span></div></div><p class="ny-sub">ทุกภาพคือช่วงเวลาที่อยากเก็บไว้ด้วยกัน</p><button class="ny-primary" id="nyContinue" type="button">ไปต่อกันในปี 2027 ♡</button>';
     if (memories.length) {
       const img = document.createElement("img");
@@ -118,6 +120,66 @@
     });
   }
 
+  let fireworkFrame = 0, fireworkParticles = [], fireworkLast = 0, fireworkResize = null;
+  function stopFireworks() {
+    if (fireworkFrame) cancelAnimationFrame(fireworkFrame);
+    fireworkFrame = 0; fireworkParticles = [];
+    if (fireworkResize) window.removeEventListener("resize", fireworkResize);
+    fireworkResize = null;
+  }
+  function startFireworks() {
+    stopFireworks();
+    const canvas = $("nyFireworkCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let w = 0, h = 0, lastBurst = 0;
+    const colors = ["#ff8fb1", "#ffd166", "#b69cff", "#8edcf5", "#ffb4a2", "#ffffff"];
+    function resize() {
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + "px"; canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function burst(x, y) {
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const count = reduced ? 12 : 48;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI * 2 * i / count + Math.random() * .12;
+        const speed = 1.1 + Math.random() * (reduced ? 1.5 : 3.4);
+        fireworkParticles.push({x, y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, life:45+Math.random()*28, age:0, size:1.3+Math.random()*2.2, color});
+      }
+    }
+    resize();
+    fireworkResize = resize;
+    window.addEventListener("resize", fireworkResize);
+    burst(w * .25, h * .28); burst(w * .75, h * .24); burst(w * .5, h * .18);
+    function frame(now) {
+      ctx.clearRect(0, 0, w, h);
+      if (now - lastBurst > (reduced ? 1800 : 620)) {
+        burst(w * (.12 + Math.random() * .76), h * (.12 + Math.random() * .48));
+        lastBurst = now;
+      }
+      fireworkParticles = fireworkParticles.filter(p => p.age < p.life);
+      for (const p of fireworkParticles) {
+        p.age++; p.x += p.vx; p.y += p.vy; p.vy += .025; p.vx *= .985;
+        const alpha = Math.max(0, 1 - p.age / p.life);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        if (p.age < 10) {
+          ctx.globalAlpha = alpha * .35;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      fireworkFrame = requestAnimationFrame(frame);
+    }
+    fireworkFrame = requestAnimationFrame(frame);
+  }
+
   function open() {
     $("nyExperience").classList.add("open");
     document.body.style.overflow = "hidden";
@@ -125,6 +187,7 @@
   }
   function close() {
     $("nyExperience").classList.remove("open");
+    stopFireworks();
     document.body.style.overflow = "";
   }
 
