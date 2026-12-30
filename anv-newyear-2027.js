@@ -3,7 +3,7 @@
   "use strict";
   const TARGET = new Date("2027-01-01T00:00:00+07:00").getTime();
   const PREVIEW = new URLSearchParams(window.location.search).get("ny2027-preview") === "1";
-  let timer = null, foundStars = new Set(), memories = [], memoryIndex = 0;
+  let timer = null, foundStars = new Set(), memories = [], memoryIndex = 0, revealShown = false;
   const $ = (id) => document.getElementById(id);
   const left = () => Math.max(0, TARGET - Date.now());
   const unlocked = () => PREVIEW || left() === 0;
@@ -15,6 +15,7 @@
       ".ny-entry{margin:15px auto 0;max-width:470px;padding:15px 17px;border:1px solid #f4d4df;border-radius:22px;background:linear-gradient(135deg,#fff7fa,#fff0f5 55%,#f8f1ff);box-shadow:0 10px 30px #bf709117;text-align:center}",
       ".ny-entry-kicker{font-size:11px;letter-spacing:.13em;color:#b47791;font-weight:700}.ny-entry-title{font-size:20px;font-weight:700;color:#98566f;margin:4px 0}.ny-entry-copy{font-size:12px;color:#a77d8e;line-height:1.6}",
       ".ny-entry-button{margin-top:10px;border:0;border-radius:999px;padding:10px 17px;background:linear-gradient(135deg,#ee9db8,#c77bc0);color:white;font-weight:700;box-shadow:0 5px 15px #d98eae44}",
+      ".ny-entry .ny-countdown{margin:13px auto 8px;gap:6px}.ny-entry .ny-time{padding:9px 3px;border-radius:13px}.ny-entry .ny-time b{font-size:clamp(20px,5vw,27px)}.ny-entry .ny-time span{font-size:9px}.ny-fireworks{font-size:clamp(32px,9vw,58px);letter-spacing:5px;margin:18px 0;animation:nyFloat 1.2s ease-in-out infinite}",
       ".ny-overlay{position:fixed;inset:0;z-index:95;display:none;overflow-y:auto;padding:18px 14px;background:radial-gradient(circle at 15% 10%,#fff 0,#fff7fa 34%,#f5edff 100%);color:#68485b}.ny-overlay.open{display:flex;align-items:center;justify-content:center;animation:nyFade .35s ease}",
       ".ny-shell{position:relative;width:min(100%,650px);min-height:min(760px,calc(100dvh - 36px));padding:clamp(22px,5vw,42px);border:1px solid #fff;border-radius:32px;background:#ffffffd1;box-shadow:0 25px 90px #a96d8b26;text-align:center;overflow:hidden}",
       ".ny-shell:before,.ny-shell:after{content:'';position:absolute;width:150px;height:150px;border-radius:50%;background:#f8dce8;opacity:.55;z-index:0}.ny-shell:before{top:-90px;left:-70px}.ny-shell:after{right:-85px;bottom:-95px;background:#e9defd}.ny-content{position:relative;z-index:1}",
@@ -35,14 +36,14 @@
   }
 
   function build() {
-    const hero = document.querySelector("#home .homeHero");
-    if (hero && !$("nyEntry")) {
+    const lockCard = document.querySelector("#lock .card");
+    if (lockCard && !$("nyEntry")) {
       const entry = document.createElement("div");
       entry.className = "ny-entry";
       entry.id = "nyEntry";
       entry.innerHTML = '<div class="ny-entry-kicker">A LITTLE NEW YEAR MAGIC</div><div class="ny-entry-title">ปีใหม่นี้ มีอะไรให้เธอด้วยนะ ♡</div><div class="ny-entry-copy" id="nyEntryCopy"></div><button class="ny-entry-button" id="nyOpenButton" type="button">ดูเวลาที่เหลืออยู่ ✨</button>';
-      const date = hero.querySelector(".date");
-      if (date) date.insertAdjacentElement("afterend", entry); else hero.appendChild(entry);
+      const pin = lockCard.querySelector("#pin");
+      if (pin) pin.insertAdjacentElement("beforebegin", entry); else lockCard.appendChild(entry);
       $("nyOpenButton").addEventListener("click", open);
     }
     if (!$("nyExperience")) {
@@ -63,10 +64,41 @@
   function updateEntry() {
     if (!$("nyEntry")) return;
     const ms = left();
-    $("nyEntryCopy").textContent = unlocked()
-      ? "ปี 2027 มาถึงแล้ว… ของขวัญเล็ก ๆ พร้อมให้เปิดแล้ว"
-      : "นับถอยหลังสู่ปี 2027 · เหลืออีก " + Math.floor(ms / 3600000) + " ชั่วโมง " + Math.floor((ms % 3600000) / 60000) + " นาที";
-    $("nyOpenButton").textContent = unlocked() ? "เปิดเซอร์ไพรส์ปีใหม่ ♡" : "ดูเวลาที่เหลืออยู่ ✨";
+    const days = Math.floor(ms / 86400000);
+    const hours = Math.floor((ms % 86400000) / 3600000);
+    const minutes = Math.floor((ms % 3600000) / 60000);
+    const seconds = Math.floor((ms % 60000) / 1000);
+    $("nyEntry").innerHTML = unlocked()
+      ? '<div class="ny-entry-kicker">HAPPY NEW YEAR 2027</div><div class="ny-entry-title">เซอร์ไพรส์ปีใหม่พร้อมแล้ว ♡</div><div class="ny-entry-copy">กำลังเปิดความทรงจำและพลุฉลองปีใหม่ให้เธอ…</div>'
+      : '<div class="ny-entry-kicker">COUNTDOWN TO OUR NEW YEAR</div><div class="ny-entry-title">อีกนิดเดียวก็ปีใหม่แล้ว ♡</div><div class="ny-countdown"><div class="ny-time"><b>'+pad(days)+'</b><span>วัน</span></div><div class="ny-time"><b>'+pad(hours)+'</b><span>ชั่วโมง</span></div><div class="ny-time"><b>'+pad(minutes)+'</b><span>นาที</span></div><div class="ny-time"><b>'+pad(seconds)+'</b><span>วินาที</span></div></div><div class="ny-entry-copy">1 มกราคม 2027 · 00:00 น. · เวลาไทย</div>';
+  }
+
+  function newYearReveal() {
+    if (revealShown) return;
+    revealShown = true;
+    memories = (typeof allPhotos !== "undefined" && Array.isArray(allPhotos)) ? allPhotos.filter((p) => p && p.url) : [];
+    memoryIndex = 0;
+    $("nyExperience").classList.add("open");
+    document.body.style.overflow = "hidden";
+    $("nyContent").innerHTML = '<div class="ny-pill">HAPPY NEW YEAR · 2027</div><div class="ny-fireworks" aria-hidden="true">🎆 ✨ 🎇 ✨ 🎆</div><h2 class="ny-heading">สวัสดีปีใหม่นะ ♡</h2><p class="ny-sub">ขอให้ปีนี้เต็มไปด้วยรอยยิ้มและช่วงเวลาดี ๆ ของเรา</p><div class="ny-memory"><div class="ny-memory-frame" id="nyMemoryFrame"></div><div class="ny-memory-controls"><span id="nyMemoryCount"></span></div></div><p class="ny-sub">ทุกภาพคือช่วงเวลาที่อยากเก็บไว้ด้วยกัน</p><button class="ny-primary" id="nyContinue" type="button">ไปต่อกันในปี 2027 ♡</button>';
+    if (memories.length) {
+      const img = document.createElement("img");
+      img.src = memories[0].url; img.alt = "ความทรงจำของเรา"; $("nyMemoryFrame").replaceChildren(img);
+      $("nyMemoryCount").textContent = "1 / " + memories.length;
+      if (memories.length > 1) {
+        let i = 0;
+        const slide = window.setInterval(() => {
+          if (!$("nyExperience").classList.contains("open") || $("nyContinue") == null) { window.clearInterval(slide); return; }
+          i = (i + 1) % memories.length;
+          const next = document.createElement("img"); next.src = memories[i].url; next.alt = "ความทรงจำของเรา";
+          $("nyMemoryFrame").replaceChildren(next); $("nyMemoryCount").textContent = (i + 1) + " / " + memories.length;
+        }, 2600);
+      }
+    } else {
+      $("nyMemoryFrame").innerHTML = '<div class="ny-memory-empty">รูปความทรงจำของเราจะอยู่ตรงนี้ ♡</div>';
+      $("nyMemoryCount").textContent = "Our memories";
+    }
+    $("nyContinue").addEventListener("click", () => { close(); });
   }
 
   function countdown() {
@@ -157,9 +189,10 @@
 
   function init() {
     styles(); build(); updateEntry();
+    if (unlocked()) window.setTimeout(newYearReveal, 500);
     timer = window.setInterval(() => {
       updateEntry();
-      if ($("nyExperience") && $("nyExperience").classList.contains("open") && $("nyContent").querySelector(".ny-countdown")) countdown();
+      if (unlocked() && !revealShown) newYearReveal();
     }, 1000);
     window.addEventListener("beforeunload", () => { if (timer) window.clearInterval(timer); });
   }
